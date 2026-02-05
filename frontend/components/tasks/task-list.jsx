@@ -1,7 +1,7 @@
 import React from 'react';
 import TaskCard from './task-card';
 
-const TaskList = ({ tasks, onEdit, onDelete, onComplete }) => {
+const TaskList = ({ tasks, onEdit, onDelete, onComplete, showActions = false }) => {
   if (!tasks || tasks.length === 0) {
     return (
       <div className="text-center py-12">
@@ -17,9 +17,9 @@ const TaskList = ({ tasks, onEdit, onDelete, onComplete }) => {
         <TaskCard
           key={task.id}
           task={task}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onComplete={onComplete}
+          onEdit={showActions ? onEdit : undefined}
+          onDelete={showActions ? onDelete : undefined}
+          onComplete={showActions ? onComplete : undefined}
         />
       ))}
     </div>

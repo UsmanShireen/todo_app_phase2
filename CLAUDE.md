@@ -208,3 +208,10 @@ Wait for consent; never auto-create ADRs. Group related decisions (stacks, authe
 
 ## Code Standards
 See `.specify/memory/constitution.md` for code quality, testing, performance, security, and architecture principles.
+
+## Active Technologies
+- Python 3.11 + FastAPI, SQLModel, Neon Serverless PostgreSQL, Better Auth for JWT verification (001-backend-todo-api)
+- Neon Serverless PostgreSQL database with SQLModel ORM (001-backend-todo-api)
+
+## Recent Changes
+- 001-backend-todo-api: Added Python 3.11 + FastAPI, SQLModel, Neon Serverless PostgreSQL, Better Auth for JWT verification

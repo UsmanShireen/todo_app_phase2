@@ -59,7 +59,7 @@ const AuthProvider = ({ children }) => {
     dispatch({ type: 'LOGIN_START' });
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/auth/login`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -72,6 +72,18 @@ const AuthProvider = ({ children }) => {
       if (response.ok) {
         const { token, user } = data;
         localStorage.setItem('jwt_token', token);
+
+        // Store user ID in localStorage for API calls
+        try {
+          if (token) {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const userId = payload.user_id || payload.userId || payload.sub || '1';
+            localStorage.setItem('user_id', userId);
+          }
+        } catch (e) {
+          console.error('Error storing user ID:', e);
+        }
+
         dispatch({
           type: 'LOGIN_SUCCESS',
           payload: { user, token }
@@ -94,10 +106,57 @@ const AuthProvider = ({ children }) => {
     dispatch({ type: 'LOGOUT' });
   };
 
+  const signup = async (name, email, password) => {
+    dispatch({ type: 'LOGIN_START' });
+
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/auth/signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ name, email, password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        const { token, user } = data;
+        localStorage.setItem('jwt_token', token);
+
+        // Store user ID in localStorage for API calls
+        try {
+          if (token) {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const userId = payload.user_id || payload.userId || payload.sub || '1';
+            localStorage.setItem('user_id', userId);
+          }
+        } catch (e) {
+          console.error('Error storing user ID:', e);
+        }
+
+        dispatch({
+          type: 'LOGIN_SUCCESS',
+          payload: { user, token }
+        });
+        return { success: true };
+      } else {
+        throw new Error(data.error || 'Signup failed');
+      }
+    } catch (error) {
+      dispatch({
+        type: 'LOGIN_FAILURE',
+        payload: error.message
+      });
+      return { success: false, error: error.message };
+    }
+  };
+
   const value = {
     ...state,
     login,
     logout,
+    signup,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

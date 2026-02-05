@@ -1,214 +1,183 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/components/auth/auth-context';
-import ProtectedRoute from '@/components/auth/protected-route';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import TaskCard from '@/components/tasks/task-card';
 import TaskList from '@/components/tasks/task-list';
-import TaskForm from '@/components/tasks/task-form';
-import Modal from '@/components/ui/modal';
-import apiClient from '@/lib/api-client';
-import Button from '@/components/ui/button';
-import Alert from '@/components/ui/alert';
 
-const DashboardPage = () => {
+const Dashboard = () => {
+  const { authenticated, loading } = useAuth();
+  const router = useRouter();
   const [tasks, setTasks] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [showTaskForm, setShowTaskForm] = useState(false);
-  const [editingTask, setEditingTask] = useState(null);
-  const [filter, setFilter] = useState('all'); // all, completed, pending
-  const [sort, setSort] = useState('newest'); // newest, oldest, title
-  const { authenticated } = useAuth();
+  const [loadingTasks, setLoadingTasks] = useState(true);
 
   useEffect(() => {
-    if (authenticated) {
+    if (!loading && !authenticated) {
+      router.push('/login');
+    } else if (authenticated) {
       fetchTasks();
     }
-  }, [authenticated]);
+  }, [authenticated, loading, router]);
 
   const fetchTasks = async () => {
     try {
-      setLoading(true);
-      const response = await apiClient.get('/tasks');
-      setTasks(response.data.tasks || []);
-      setError('');
-    } catch (err) {
-      setError('Failed to load tasks. Please try again.');
-      console.error('Error fetching tasks:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      setLoadingTasks(true);
+      // Extract user ID from JWT token stored in localStorage
+      const token = localStorage.getItem('jwt_token');
+      let userId = '1'; // fallback
 
-  const handleCreateTask = async (taskData) => {
-    try {
-      const response = await apiClient.post('/tasks', taskData);
-      setTasks([response.data, ...tasks]);
-      setShowTaskForm(false);
-    } catch (err) {
-      setError('Failed to create task. Please try again.');
-      console.error('Error creating task:', err);
-    }
-  };
+      if (token) {
+        try {
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          userId = payload.user_id || payload.userId || payload.sub || '1';
+        } catch (e) {
+          console.error('Error decoding token:', e);
+        }
+      }
 
-  const handleUpdateTask = async (taskData) => {
-    try {
-      const response = await apiClient.put(`/tasks/${taskData.id}`, {
-        title: taskData.title,
-        description: taskData.description,
-        completed: taskData.completed
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/${userId}/tasks`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
       });
 
-      setTasks(tasks.map(task =>
-        task.id === taskData.id ? response.data : task
-      ));
-      setEditingTask(null);
-      setShowTaskForm(false);
-    } catch (err) {
-      setError('Failed to update task. Please try again.');
-      console.error('Error updating task:', err);
+      if (response.ok) {
+        const data = await response.json();
+        setTasks(data);
+      } else {
+        console.error('Failed to fetch tasks:', response.statusText);
+      }
+    } catch (error) {
+      console.error('Error fetching tasks:', error);
+    } finally {
+      setLoadingTasks(false);
     }
+  };
+
+  const handleEditTask = (task) => {
+    router.push(`/tasks/${task.id}`);
   };
 
   const handleDeleteTask = async (taskId) => {
-    if (window.confirm('Are you sure you want to delete this task?')) {
-      try {
-        await apiClient.delete(`/tasks/${taskId}`);
-        setTasks(tasks.filter(task => task.id !== taskId));
-      } catch (err) {
-        setError('Failed to delete task. Please try again.');
-        console.error('Error deleting task:', err);
+    if (!window.confirm('Are you sure you want to delete this task?')) {
+      return;
+    }
+
+    try {
+      // Extract user ID from JWT token
+      const token = localStorage.getItem('jwt_token');
+      let userId = '1'; // fallback
+
+      if (token) {
+        try {
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          userId = payload.user_id || payload.userId || payload.sub || '1';
+        } catch (e) {
+          console.error('Error decoding token:', e);
+        }
       }
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/${userId}/tasks/${taskId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (response.ok) {
+        fetchTasks(); // Refresh the task list
+      } else {
+        console.error('Failed to delete task:', response.statusText);
+      }
+    } catch (error) {
+      console.error('Error deleting task:', error);
     }
   };
 
   const handleCompleteTask = async (taskId, completed) => {
     try {
-      const task = tasks.find(t => t.id === taskId);
-      const response = await apiClient.put(`/tasks/${taskId}`, {
-        ...task,
-        completed
+      // Extract user ID from JWT token
+      const token = localStorage.getItem('jwt_token');
+      let userId = '1'; // fallback
+
+      if (token) {
+        try {
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          userId = payload.user_id || payload.userId || payload.sub || '1';
+        } catch (e) {
+          console.error('Error decoding token:', e);
+        }
+      }
+
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/${userId}/tasks/${taskId}/complete`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
       });
 
-      setTasks(tasks.map(t =>
-        t.id === taskId ? response.data : t
-      ));
-    } catch (err) {
-      setError('Failed to update task. Please try again.');
-      console.error('Error updating task:', err);
+      if (response.ok) {
+        fetchTasks(); // Refresh the task list
+      } else {
+        console.error('Failed to update task:', response.statusText);
+      }
+    } catch (error) {
+      console.error('Error updating task:', error);
     }
   };
 
-  const handleEditTask = (task) => {
-    setEditingTask(task);
-    setShowTaskForm(true);
-  };
+  if (loading || loadingTasks) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="mt-4 text-lg text-gray-600">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
 
-  const filteredAndSortedTasks = () => {
-    let filtered = tasks;
-
-    // Apply filter
-    if (filter === 'completed') {
-      filtered = tasks.filter(task => task.completed);
-    } else if (filter === 'pending') {
-      filtered = tasks.filter(task => !task.completed);
-    }
-
-    // Apply sort
-    if (sort === 'newest') {
-      filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-    } else if (sort === 'oldest') {
-      filtered.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    } else if (sort === 'title') {
-      filtered.sort((a, b) => a.title.localeCompare(b.title));
-    }
-
-    return filtered;
-  };
-
-  const filteredTasks = filteredAndSortedTasks();
+  if (!authenticated) {
+    return null; // Will be redirected by useEffect
+  }
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-gray-50">
-        <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 py-6 sm:px-6 lg:px-8 flex justify-between items-center">
-            <h1 className="text-3xl font-bold text-gray-900">Task Dashboard</h1>
-            <div className="flex items-center space-x-4">
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="all">All Tasks</option>
-                <option value="completed">Completed</option>
-                <option value="pending">Pending</option>
-              </select>
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="newest">Newest First</option>
-                <option value="oldest">Oldest First</option>
-                <option value="title">Title (A-Z)</option>
-              </select>
-              <Button onClick={() => setShowTaskForm(true)}>
-                Add Task
-              </Button>
-            </div>
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
+            <p className="mt-2 text-gray-600">Manage your tasks efficiently</p>
           </div>
-        </header>
+          <div className="mt-4 md:mt-0">
+            <Link
+              href="/tasks/new"
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+            >
+              Create New Task
+            </Link>
+          </div>
+        </div>
 
-        <main className="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
-          {error && <Alert variant="error">{error}</Alert>}
-
-          {loading ? (
-            <div className="flex justify-center items-center h-64">
-              <div className="text-lg">Loading tasks...</div>
-            </div>
-          ) : (
-            <>
-              <div className="mb-6">
-                <h2 className="text-xl font-semibold text-gray-800">
-                  {filter === 'all'
-                    ? `All Tasks (${filteredTasks.length})`
-                    : filter === 'completed'
-                      ? `Completed Tasks (${filteredTasks.length})`
-                      : `Pending Tasks (${filteredTasks.length})`}
-                </h2>
-              </div>
-
-              <TaskList
-                tasks={filteredTasks}
-                onEdit={handleEditTask}
-                onDelete={handleDeleteTask}
-                onComplete={handleCompleteTask}
-              />
-            </>
-          )}
-        </main>
-
-        <Modal
-          isOpen={showTaskForm}
-          onClose={() => {
-            setShowTaskForm(false);
-            setEditingTask(null);
-          }}
-          title={editingTask ? 'Edit Task' : 'Create New Task'}
-        >
-          <TaskForm
-            initialData={editingTask}
-            onSubmit={editingTask ? handleUpdateTask : handleCreateTask}
-            onCancel={() => {
-              setShowTaskForm(false);
-              setEditingTask(null);
-            }}
-          />
-        </Modal>
+        <div className="bg-white shadow rounded-lg overflow-hidden">
+          <div className="px-4 py-5 sm:p-6">
+            <TaskList
+              tasks={tasks}
+              onEdit={handleEditTask}
+              onDelete={handleDeleteTask}
+              onComplete={handleCompleteTask}
+              showActions={true}
+            />
+          </div>
+        </div>
       </div>
-    </ProtectedRoute>
+    </div>
   );
 };
 
-export default DashboardPage;
+export default Dashboard;

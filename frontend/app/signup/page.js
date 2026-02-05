@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import apiClient from '@/lib/api-client';
+import { useAuth } from '@/components/auth/auth-context';
 import Input from '@/components/ui/input';
 import Button from '@/components/ui/button';
 import Alert from '@/components/ui/alert';
@@ -14,6 +14,7 @@ const SignupPage = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
+  const { signup } = useAuth();
 
   const validateForm = () => {
     const newErrors = {};
@@ -64,14 +65,16 @@ const SignupPage = () => {
     setError('');
 
     try {
-      const response = await apiClient.post('/auth/signup', formData);
-      const { token } = response.data;
+      const result = await signup(formData.name, formData.email, formData.password);
 
-      // Store token and redirect
-      localStorage.setItem('jwt_token', token);
-      router.push('/dashboard');
+      if (result.success) {
+        router.push('/dashboard');
+      } else {
+        setError(result.error || 'Signup failed. Please try again.');
+      }
     } catch (err) {
-      setError(err.response?.data?.error || 'Signup failed. Please try again.');
+      setError('An error occurred. Please try again.');
+    } finally {
       setLoading(false);
     }
   };

@@ -59,6 +59,18 @@ const LoginPage = () => {
     const result = await login(formData.email, formData.password);
 
     if (result.success) {
+      // Store user ID in localStorage for API calls
+      try {
+        const token = localStorage.getItem('jwt_token');
+        if (token) {
+          const payload = JSON.parse(atob(token.split('.')[1]));
+          const userId = payload.user_id || payload.userId || payload.sub || '1';
+          localStorage.setItem('user_id', userId);
+        }
+      } catch (e) {
+        console.error('Error storing user ID:', e);
+      }
+
       router.push('/dashboard');
     } else {
       setErrors({ api: result.error || 'Login failed' });
